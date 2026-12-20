@@ -1,0 +1,17 @@
+# Model (same versions as the ones used to train and save the model)
+numpy==2.5.2
+pandas==3.0.5
+scikit-learn==1.9.1
+scipy==1.18.1
+xgboost==3.4.1
+joblib==1.6.0
+
+# API and web interface
+fastapi==0.168.3
+uvicorn==0.54.0
+pydantic==2.13.5
+gradio==6.34.0
+
+# Testing (TestClient needs httpx)
+pytest==9.1.1
+httpx==0.29.0
