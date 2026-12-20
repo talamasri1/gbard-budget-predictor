@@ -1,23 +1,14 @@
----
-title: GBARD Budget Predictor
-emoji: 📊
-colorFrom: blue
-colorTo: green
-sdk: docker
-app_port: 7860
-pinned: false
----
-
 # GBARD Budget Predictor: Deploying my Assignment #1 model
 
 **INSY 674/684, Assignment #2: Deploying a Machine Learning Model** · Tala El Masri
 
 This project deploys the regression model from my Assignment #1 as a service that anyone can use. You give it a **country**, a **research objective** (health, defence, energy…), a **year**, and the **budgets of the 3 previous years**, and it returns the **predicted government R&D budget** for that year, in million USD PPP (constant 2020 prices). The data is the OECD *Government budget allocations for R&D (GBARD)*.
 
-> The lines between `---` at the top of this file are the settings Hugging Face Spaces reads to run the cloud version (Docker, port 7860). They don't affect the local version.
+- **Live version (cloud):** https://gbard-budget-predictor.onrender.com (web interface)
+- **API documentation (Swagger):** https://gbard-budget-predictor.onrender.com/docs
+- **Code:** https://github.com/talamasri1/gbard-budget-predictor
 
-- **Live version (cloud):** <SPACE_URL>
-- **Web interface:** `/ui` · **API documentation (Swagger):** `/docs`
+> The cloud version is on Render's free plan, which sleeps after 15 minutes without visitors: the first visit can take about a minute to wake it up.
 
 ---
 
@@ -54,6 +45,7 @@ gbard-deploy/
 ├── train.py                 # retrains and saves the A1 model
 ├── Assignment2_Deployment.ipynb  # notebook walking through the deployment
 ├── Dockerfile               # container for the cloud deployment
+├── .github/workflows/tests.yml  # runs the tests automatically on GitHub (CI)
 └── requirements.txt         # exact library versions
 ```
 
@@ -130,7 +122,7 @@ Countries and objectives can be given as codes (`CAN`, `NABS07`) or names (`Cana
 ```
 `actual_budget_musd` is filled when the OECD has already published that year, so the prediction can be compared to reality.
 
-**From Python:**
+**From Python** (locally, or replace the address with the cloud one):
 ```python
 import requests
 r = requests.post("http://localhost:8000/predict/auto",
@@ -161,27 +153,44 @@ curl -X POST http://localhost:8000/predict -H "Content-Type: application/json" \
 
 Some inputs are valid but make the prediction less reliable. The service still answers, with a **warning**: a country not in the training years (Switzerland, A1 Section 5.3), a year after the data, a very large jump between past budgets (the biggest A1 errors), or a zero budget. In batch mode, a bad row returns an error for that row only.
 
-Every response has an `X-Process-Time-ms` header; a prediction takes about 5 to 15 ms.
+Every response has an `X-Process-Time-ms` header; a prediction takes about 20 to 30 ms on my laptop.
 
 ## 6. Tests
 
 `pytest -q` runs 29 tests: the service works, the **3 A1 examples** give the same predictions as the notebook (Canada–Health 2021, US–Defence 2023, Japan–Industrial production 2020), and edge cases (wrong types, negative, zero, huge or missing values, unknown codes, extreme years, big jumps, batch with a bad row, API key, rate limit).
 
-## 7. Cloud deployment (Hugging Face Spaces)
+## 7. Cloud deployment (GitHub + Render)
 
-The service runs on **Hugging Face Spaces** in a **Docker** container (Module 6.8), built from the `Dockerfile`:
-- Base image `python:3.13-slim`, runs as a non-root user, installs the pinned `requirements.txt`, copies only `app/` and `models/` (not the raw data), and starts `uvicorn` on port 7860.
-- A Docker `HEALTHCHECK` calls `/health` every 30 seconds.
+The service runs on **Render** (a PaaS), in a **Docker** container (Module 6.8) built from the `Dockerfile` in this GitHub repository:
+
+```
+my laptop  →  GitHub repository  →  Render builds the Docker image  →  https://gbard-budget-predictor.onrender.com
+```
+
+- The `Dockerfile` starts from `python:3.13-slim`, runs as a non-root user, installs the pinned `requirements.txt`, copies only `app/` and `models/` (not the raw data), and starts `uvicorn` on the port Render gives in the `PORT` variable. A `HEALTHCHECK` calls `/health`.
+- Every time this repository changes, Render rebuilds and redeploys the service automatically (continuous deployment), and GitHub Actions runs the tests (continuous integration).
+- The model is trained on my laptop with `train.py` and the container only loads it, so the cloud gives exactly the A1 predictions (e.g. Japan, industrial R&D 2020: 7,606.5M USD).
 
 **Steps to reproduce:**
-1. Create a free account on https://huggingface.co and click **New Space**: name `gbard-budget-predictor`, SDK **Docker** (blank template), hardware **CPU basic (free)**, visibility **Public**.
-2. In the Space, **Files → Add file → Upload files**: upload `Dockerfile`, `README.md`, `requirements.txt`, the `app/` folder and the `models/` folder (not `data/`).
-3. In **Settings → Variables and secrets → New secret**: name `GBARD_API_KEY`, value = a long random key. It is stored by Hugging Face, never in the code.
-4. Hugging Face builds the image (a few minutes). When the status is **Running**, the service is at `https://<username>-gbard-budget-predictor.hf.space`.
+1. Put the project on GitHub (without `data/` and `.venv/`).
+2. On https://render.com (free account, no credit card): **New → Web Service**, connect the GitHub repository, language **Docker**, instance type **Free**.
+3. In **Environment Variables**, add `GBARD_API_KEY` with a long random value (Render's **Generate** button). It is stored by Render, never in the code or on GitHub.
+4. In **Advanced**, set **Health Check Path** to `/health`.
+5. Click **Deploy Web Service**. After a few minutes the status is **Live** and the service is at `https://<service-name>.onrender.com`.
 
-**Security:** HTTPS is provided by Hugging Face; the prediction endpoints need the `X-API-Key` header; there is a rate limit per client; the container runs as a non-root user; secrets are environment variables, not in the code. The web interface is left public so the model can be demoed, and it uses the same validation as the API.
+**Calling the cloud API** (the key is provided with my submission):
+```python
+import requests
+r = requests.post("https://gbard-budget-predictor.onrender.com/predict/auto",
+                  json={"country": "Canada", "objective": "Health", "year": 2021},
+                  headers={"X-API-Key": "YOUR_KEY"}, timeout=90)
+print(r.status_code, r.json())
+```
+In the browser: open `/docs`, click **Authorize**, paste the key, then use **Try it out** on any endpoint.
 
-**Scalability and efficiency:** the model is loaded **once** at startup (not at every request), a prediction takes milliseconds, and the image only contains what the service needs. The free tier runs one container; to scale, the same Docker image could run on a service with auto-scaling and a load balancer (e.g. Google Cloud Run or AWS App Runner) without changing the code. The free Space goes to sleep after a period without use, so the first request after a pause can take about a minute.
+**Security:** HTTPS is provided by Render; the prediction endpoints need the `X-API-Key` header (without it: `401`); there is a rate limit of 60 requests per minute per client; the container runs as a non-root user; the key is an environment variable, not in the code. The web interface is left public so the model can be demoed, and it uses the same validation as the API.
+
+**Scalability and efficiency:** the model is loaded **once** at startup (not at every request), a prediction takes milliseconds, and the service uses about 250 MB of memory, which fits in the free instance (512 MB). The service is stateless, so Render's paid plans could run several copies behind a load balancer, with auto-scaling, without changing the code. The free plan runs one copy and sleeps after 15 minutes without use.
 
 ## 8. Reproducibility and versioning
 
