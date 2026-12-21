@@ -155,7 +155,7 @@ curl -X POST http://localhost:8000/predict -H "Content-Type: application/json" \
 
 Some inputs are valid but make the prediction less reliable. The service still answers, with a **warning**: a country not in the training years (Switzerland, A1 Section 5.3), a year after the data, a very large jump between past budgets (the biggest A1 errors), or a zero budget. In batch mode, a bad row returns an error for that row only.
 
-Every response has an `X-Process-Time-ms` header; a prediction takes about 20 to 30 ms on my laptop.
+Every response has an `X-Process-Time-ms` header, a prediction takes about 20 to 30 ms on my laptop.
 
 ## 6. Tests
 
@@ -190,7 +190,13 @@ print(r.status_code, r.json())
 ```
 In the browser: open `/docs`, click **Authorize**, paste the key, then use **Try it out** on any endpoint.
 
-**Security:** HTTPS is provided by Render; the prediction endpoints need the `X-API-Key` header (without it: `401`); there is a rate limit of 60 requests per minute per client; the container runs as a non-root user; the key is an environment variable, not in the code. The web interface is left public so the model can be demoed, and it uses the same validation as the API.
+**Security:** 
+HTTPS is provided by Render, 
+The prediction endpoints need the `X-API-Key` header (without it: `401`) 
+There is a rate limit of 60 requests per minute per client 
+The container runs as a non-root user 
+The key is an environment variable. 
+The web interface is left public so the model can be demoed, and it uses the same validation as the API.
 
 **Scalability and efficiency:** the model is loaded **once** at startup (not at every request), a prediction takes milliseconds, and the service uses about 250 MB of memory, which fits in the free instance (512 MB). The service is stateless, so Render's paid plans could run several copies behind a load balancer, with auto-scaling, without changing the code. The free plan runs one copy and sleeps after 15 minutes without use.
 
