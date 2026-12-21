@@ -29,7 +29,7 @@ As in Assignment #1, the model is only slightly better than reusing last year's 
 ## 2. Project structure
 
 ```
-gbard-deploy/
+GBARD_Assignment2/
 ├── app/
 │   ├── features.py      # cleaning + feature engineering (same steps as A1, Sections 2 to 5)
 │   ├── predictor.py     # loads the model, validates inputs, makes predictions
@@ -43,6 +43,8 @@ gbard-deploy/
 ├── data/oecd_gbard_raw.csv  # raw OECD file (only needed to retrain)
 ├── tests/test_api.py        # automated tests (normal cases, A1 examples, edge cases, security)
 ├── train.py                 # retrains and saves the A1 model
+├── images/                  # screenshots of the web interface (used in the notebook)
+├── pytest.ini               # pytest settings (lets the tests find the app folder)
 ├── Assignment2_Deployment.ipynb  # notebook walking through the deployment
 ├── Dockerfile               # container for the cloud deployment
 ├── .github/workflows/tests.yml  # runs the tests automatically on GitHub (CI)
@@ -111,9 +113,9 @@ Countries and objectives can be given as codes (`CAN`, `NABS07`) or names (`Cana
   "objective": "NABS07",
   "objective_name": "Health",
   "year": 2021,
-  "predicted_budget_musd": 1967.34,
+  "predicted_budget_musd": 1965.57,
   "baseline_last_year_musd": 1962.24,
-  "predicted_change_pct": 0.26,
+  "predicted_change_pct": 0.17,
   "actual_budget_musd": 1666.01,
   "unit": "million USD PPP, constant 2020 prices",
   "model_version": "1.0.0",
@@ -157,7 +159,7 @@ Every response has an `X-Process-Time-ms` header; a prediction takes about 20 to
 
 ## 6. Tests
 
-`pytest -q` runs 29 tests: the service works, the **3 A1 examples** give the same predictions as the notebook (Canada–Health 2021, US–Defence 2023, Japan–Industrial production 2020), and edge cases (wrong types, negative, zero, huge or missing values, unknown codes, extreme years, big jumps, batch with a bad row, API key, rate limit).
+`python -m pytest -q` runs 29 tests: the service works, the **3 A1 examples** give the same predictions as the notebook (Canada–Health 2021, US–Defence 2023, Japan–Industrial production 2020), and edge cases (wrong types, negative, zero, huge or missing values, unknown codes, extreme years, big jumps, batch with a bad row, API key, rate limit).
 
 ## 7. Cloud deployment (GitHub + Render)
 
@@ -204,4 +206,4 @@ Same as Assignment #1: the model only uses past budgets, so it can't anticipate 
 
 ## 10. Use of AI
 
-I used AI (Claude) as a support tool, mainly for debugging and for help translating the deployment concepts from the course into code. The choices about what to deploy and how, and the interpretation of the results, are my own.
+I used AI (Claude) as a support tool during this project, mainly for **debugging** my code and for **help translating the concepts learned in class into code**, so that the implementation is correct and makes sense. The choice of dataset, the problem framing, the analysis decisions and the interpretation of the results are my own.
